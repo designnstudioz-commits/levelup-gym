@@ -85,6 +85,9 @@ interface SidebarProps {
   userEmail?: string;
   userName?: string;
   userRole?: string;
+  /** Display title (e.g. "CEO") shown instead of the role. Cosmetic only;
+   *  every permission check below still reads userRole. */
+  userTitle?: string | null;
   /** Explicit per-user POS grant — role alone no longer reveals the POS
    *  menu. Owner ignores both and always sees it. */
   posAccess?: boolean;
@@ -171,7 +174,7 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export function Sidebar({ pendingSubmissions = 0, userEmail, userName, userRole, posAccess, posDepartmentScope }: SidebarProps) {
+export function Sidebar({ pendingSubmissions = 0, userEmail, userName, userRole, userTitle, posAccess, posDepartmentScope }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -577,7 +580,11 @@ export function Sidebar({ pendingSubmissions = 0, userEmail, userName, userRole,
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-white text-xs font-medium truncate">{displayName}</p>
-                <p className="text-white/40 text-[10px] capitalize">{userRole ?? "—"}</p>
+                {userTitle ? (
+                  <p className="text-amber-300 text-[10px] font-semibold">{userTitle}</p>
+                ) : (
+                  <p className="text-white/40 text-[10px] capitalize">{userRole ?? "—"}</p>
+                )}
               </div>
             </div>
             <button onClick={handleLogout}

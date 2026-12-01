@@ -26,7 +26,7 @@ export default async function DashboardLayout({
       .is("deleted_at", null),
     supabase
       .from("system_users")
-      .select("id, full_name, role, status, staff_id, pos_access, pos_department_scope")
+      .select("id, full_name, role, title, status, staff_id, pos_access, pos_department_scope")
       .eq("email", user.email!.toLowerCase())
       .eq("status", "active")
       .is("deleted_at", null)
@@ -67,6 +67,7 @@ export default async function DashboardLayout({
         userEmail={user.email}
         userName={systemUser?.full_name ?? undefined}
         userRole={systemUser?.role ?? "viewer"}
+        userTitle={systemUser?.title ?? null}
         posAccess={systemUser?.pos_access ?? false}
         posDepartmentScope={systemUser?.pos_department_scope ?? null}
       />

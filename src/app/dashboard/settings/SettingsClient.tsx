@@ -33,6 +33,9 @@ interface SystemUser {
   email: string;
   full_name: string;
   role: SystemRole;
+  /** Display title shown instead of the role label (e.g. "CEO").
+   *  Presentation only — permissions come from `role`, never from this. */
+  title: string | null;
   status: "active" | "inactive";
   last_active_at: string | null;
   created_at: string;
@@ -74,6 +77,10 @@ const ROLE_LABELS: Record<SystemRole, string> = {
   trainer:      "Trainer",
   viewer:       "Viewer",
 };
+
+/** A custom title is deliberately louder than any role badge: it exists to
+ *  mark one person out, so it should not blend into the five role colours. */
+const TITLE_COLOR = "bg-amber-100 text-amber-900 border-amber-400 font-semibold";
 
 const ROLE_COLORS: Record<SystemRole, string> = {
   owner:        "bg-purple-50 text-purple-700 border-purple-200",
@@ -124,7 +131,7 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
   const [showPassword, setShowPassword] = useState(false);
 
   // Edit form
-  const [editForm, setEditForm] = useState({ full_name: "", role: "receptionist" as SystemRole, status: "active" as "active" | "inactive", posAccess: false, posDepartments: [] as string[] });
+  const [editForm, setEditForm] = useState({ full_name: "", title: "", role: "receptionist" as SystemRole, status: "active" as "active" | "inactive", posAccess: false, posDepartments: [] as string[] });
   const [posDepartments, setPosDepartments] = useState<PosDepartment[]>([]);
 
   // ── Logs tab state ──
@@ -175,7 +182,7 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
     setUsersLoading(true);
     const { data } = await supabase
       .from("system_users")
-      .select("id, email, full_name, role, status, last_active_at, created_at, staff_id, pos_access, pos_department_scope")
+      .select("id, email, full_name, role, title, status, last_active_at, created_at, staff_id, pos_access, pos_department_scope")
       .is("deleted_at", null)
       .order("created_at");
     setUsers(data ?? []);
@@ -264,7 +271,7 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
   // ── Edit user ──
   function openEdit(u: SystemUser) {
     setEditUser(u);
-    setEditForm({ full_name: u.full_name, role: u.role, status: u.status, posAccess: u.pos_access ?? false, posDepartments: u.pos_department_scope ?? [] });
+    setEditForm({ full_name: u.full_name, title: u.title ?? "", role: u.role, status: u.status, posAccess: u.pos_access ?? false, posDepartments: u.pos_department_scope ?? [] });
   }
 
   async function handleEditUser() {
@@ -285,6 +292,8 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
       .from("system_users")
       .update({
         full_name: editForm.full_name,
+        // Blank clears it and the badge falls back to the role label.
+        title: editForm.title.trim() || null,
         role: editForm.role,
         status: editForm.status,
         // Owner never consults these, but they are normalised anyway so a
@@ -445,8 +454,15 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_COLORS[u.role]}`}>
-                          {ROLE_LABELS[u.role]}
+                        {/* The title replaces the role badge rather than
+                            sitting beside it — two badges would read as two
+                            different things, and the role is still visible
+                            in the edit form and the permission matrix. */}
+                        <span
+                          title={u.title ? `${u.title} — permissions: ${ROLE_LABELS[u.role]}` : undefined}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${u.title ? TITLE_COLOR : ROLE_COLORS[u.role]}`}
+                        >
+                          {u.title || ROLE_LABELS[u.role]}
                         </span>
                       </td>
                       <td className="px-4 py-3 hidden sm:table-cell">
@@ -813,6 +829,18 @@ export function SettingsClient({ currentUserId, staffMembers }: Props) {
             value={editForm.full_name}
             onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
           />
+          <div>
+            <Input
+              label="Display Title (optional)"
+              placeholder="e.g. CEO"
+              value={editForm.title}
+              onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
+            />
+            <p className="text-xs text-[#7A7A72] mt-1">
+              Shown in place of the role badge. It does not change what this person can
+              do — permissions come from the Role below. Leave blank to show the role.
+            </p>
+          </div>
           <div>
             <label className="block text-sm font-medium text-[#1A1A16] mb-1">Role</label>
             <select
